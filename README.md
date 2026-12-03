@@ -168,7 +168,8 @@ so the numbers land close to the paper's.
 [`paper/expected/`](paper/expected).
 
 > [!NOTE]
-> The paper's model outputs are not distributed: they contain benchmark text and harmful completions.
+> The models' raw responses from the paper's runs are not released: they quote benchmark questions that we may not
+> redistribute, and some contain harmful content.
 
 ## 📚 Documentation
 
