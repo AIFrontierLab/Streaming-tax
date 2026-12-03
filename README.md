@@ -50,7 +50,7 @@ models and their 5 offline parents** across **15 benchmarks** and more than **26
 ## 🔎 What is the streaming tax?
 
 <p align="center">
-  <img src="assets/two_taxes.png" width="100%" alt="Evaluation design. Three conditions: P, parent offline (parent weights, offline protocol); C, child offline (child weights, offline protocol); S, child streaming (child weights, streaming protocol). Adaptation tax, C − P: only the weights change. Execution tax, S − C: only the protocol changes. Streaming tax: S − P = (C − P) + (S − C).">
+  <img src="assets/two_taxes.png" width="70%" alt="Evaluation design. Three conditions: P, parent offline (parent weights, offline protocol); C, child offline (child weights, offline protocol); S, child streaming (child weights, streaming protocol). Adaptation tax, C − P: only the weights change. Execution tax, S − C: only the protocol changes. Streaming tax: S − P = (C − P) + (S − C).">
 </p>
 
 Each streaming child is compared with its offline parent under three conditions, on the same items with the same
