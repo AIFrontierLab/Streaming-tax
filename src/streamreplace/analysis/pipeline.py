@@ -149,8 +149,9 @@ def tables(outputs: str | Path, profile: Profile, out: str | Path | None = None,
     contrasts: contrasts.json of `stats` (default <outputs>/analysis/contrasts.json); metrics: metrics.json of `report`
     (default <outputs>/metrics.json). Optional inputs of the generalization experiments: robustness = the
     prompt-robustness contrasts.csv (default <outputs>/robustness/report/contrasts.csv), robustness_results = its
-    results.json (same folder), finetune = the fine-tuning cells.csv (default <outputs>/finetune/ft_tables/cells.csv),
-    finetune_results = its results.json (same folder)."""
+    results.json (same folder), finetune = the fine-tuning cells.csv (default <outputs>/finetune/ft_tables/cells.csv;
+    pooled.csv of the same folder gives the significance of Table 2's fine-tuning columns), finetune_results = its
+    results.json (same folder)."""
     from .render import eval_tables, fig_gaps, gaps_json, table_gaps
     from .render.latex import to_csv
     outputs = Path(outputs)
@@ -191,6 +192,9 @@ def tables(outputs: str | Path, profile: Profile, out: str | Path | None = None,
             skipped["gaps.tex robustness columns"] = f"{robustness} not found (streamreplace robustness report)"
         if not finetune.is_file():
             skipped["gaps.tex fine-tuning columns"] = f"{finetune} not found (streamreplace finetune report)"
+        elif not (finetune.parent / "pooled.csv").is_file():
+            skipped["gaps.tex fine-tuning significance"] = (f"{finetune.parent / 'pooled.csv'} not found (streamreplace "
+                                                            "finetune report): the two columns print black")
     else:
         skipped["gaps, figure data"] = f"{contrasts} not found (streamreplace stats)"
     if metrics.is_file():

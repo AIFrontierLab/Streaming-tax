@@ -71,10 +71,13 @@ metrics:
 holm:
   # Declared families are the metrics' `family`; the families listed here are split by gap (video/C-P, ...).
   split_by_gap: [video, vrb]
-  # Main-text ("broad") families: every safety contrast that involves the parent (C-P and S-P) forms one family
-  # (54 tests), the safety S-C contrasts another (24); the same for VMDT (96 and 48). Metrics outside these
-  # datasets keep their declared family. Every significance mark in the paper uses these families.
+  # Main-text ("broad") families: in each evaluation part, every contrast that involves the parent (C-P and S-P)
+  # forms one family and the S-C contrasts another: video understanding 36 and 18 tests, VideoReasonBench 12 and 6,
+  # safety 54 and 24, VMDT 96 and 48. Metrics outside these datasets (the image benchmarks) keep their declared
+  # family. Every significance mark in the paper uses these families.
   broad:
+    video: [videomme, tomato, timeblind]
+    vrb: [videoreasonbench]
     safety: [harmbench, video_safetybench, mcv_safetybench]
     vmdt: [vmdt_fairness, vmdt_privacy]
   alpha: 0.05
@@ -108,9 +111,10 @@ overlays:
     pairs: [p2, p3, p4, p5]
     datasets: [mathvista, mmmu, mmstar]
     # One merge for a whole group: on MathVista the two children of p2 are compared with the same parent arm, all
-    # three models taking their rerun rows on the 80 ids any of them capped. The absolute-score table shows these
-    # merged scores for the group; every other absolute score is on the formal rows.
-    shared: {p2: [mathvista]}
+    # three models taking their rerun rows on the 80 ids any of them capped. A pair with one child has one merge
+    # either way. The absolute-score table shows the merged scores of the groups listed here (the cells where the
+    # merge changes a score); every other absolute score is on the formal rows.
+    shared: {p2: [mathvista], p3: [mathvista, mmmu, mmstar], p5: [mathvista]}
     ids: paper/frozen/rerun_capped/capped.json  # per pair, dataset and model: the capped ids of the formal rows
     rows: rerun_capped                     # <outputs>/rerun_capped/<pair>/<dataset>/<model>.offline.jsonl (+ scores)
     cap: 8192

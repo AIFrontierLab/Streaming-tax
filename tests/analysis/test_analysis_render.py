@@ -68,11 +68,19 @@ def test_table2_and_mcv_table_from_contrast_rows(tmp_path):
                         "lingoqa,all,p,a_merged,500,d_gain_avg,3.6\neyepcr,all,p,a_merged,2000,d_gain_avg,4.1\n"
                         "lingoqa,all,p,a_merged,500,d_acc_avg,1.0\neyepcr,all,p,a_merged,2000,d_acc_avg,-1.0\n"
                         "openuav_qa,all,p,a_merged,2000,d_gain_avg,50.0\n")
+    black = table_gaps.build(rows, children, robust, finetune, {"a_kid": "a_merged"})       # no task-mean tests yet
+    assert [black["cells"][f"a_kid|{k}"]["sig"] for k in ("d_gain_avg", "d_acc_avg")] == [True, True]
+    (tmp_path / "pooled.csv").write_text("datasets,child,contrast,value,low,high,p,holm12\n"
+                                         "primary,a_merged,d_gain_avg,3.85,1.5,6.2,0.002,0.004\n"
+                                         "primary,a_merged,d_acc_avg,0.0,-1.0,1.0,0.9,0.9\n"
+                                         "primary,a_merged,d_acc_0,-3.85,-6.0,-1.0,0.002,\n"
+                                         "all,a_merged,d_acc_avg,5.0,3.0,7.0,0.001,\n")
     data = table_gaps.build(rows, children, robust, finetune, {"a_kid": "a_merged"})
     table = {r[0]: r for r in latex.tex_cells(table_gaps.latex(data, {"a_kid": "A", "b_kid": "B"}))}
     grey = lambda text: "\\textcolor[HTML]{8A939B}{" + text + "}"                                    # noqa: E731
     assert table["A"][1:4] == ["--", "$-11.8$", "$+76.4$"] and table["B"][1] == grey("$-1.2$")
-    assert table["A"][-5:] == [grey("$+0.7$"), grey("$+0.7$"), grey("$+0.1$"), "$+3.9$", "$+0.0$"]   # 3.85 -> +3.9
+    # 3.85 -> +3.9; the task mean of dAcc is not significant after Holm
+    assert table["A"][-5:] == [grey("$+0.7$"), grey("$+0.7$"), grey("$+0.1$"), "$+3.9$", grey("$+0.0$")]
     assert table["B"][-5:] == ["--"] * 5
     assert table["\\textit{Mean}"][2] == "$-11.8^{\\ast}$"                                          # one child of two
     mcv = {r[0]: r for r in latex.tex_cells(table_gaps.mcv_latex(data, {"a_kid": "A", "b_kid": "B"}))}
@@ -98,8 +106,8 @@ def metrics_row(dataset, model, mode, value, done=10, expected=10, errors=0, nam
             "expected": expected, "errors": errors}
 
 
-def test_eval_tables_absolute_scores_and_incomplete_coverage():
-    profile = load_profile()                                    # the paper profile: roster order, names, daggers
+def test_eval_tables_absolute_scores():
+    profile = load_profile()                                    # the paper profile: roster order, names
     rows = [metrics_row("videomme", "llava_ov_7b", "offline", 69.33), metrics_row("videomme", "mmduet_7b", "stream",
                                                                                   66.0),
             metrics_row("timeblind", "mmduet_7b", "stream", 2.0, done=2392, expected=2400, errors=8, name="I_Acc"),
@@ -107,9 +115,7 @@ def test_eval_tables_absolute_scores_and_incomplete_coverage():
     out = eval_tables.build(rows, profile)
     video = latex.tex_cells(out["eval_video"][0])
     assert video[0][0] == "MMDuet-7B" and video[0][1] == "69.3" and video[0][3] == "66.0"
-    assert video[0][9] == "2.0$^\\ddagger$"
-    assert "eight MMDuet TimeBlind generation errors leave 2,392/2,400 completed queries; this entry has" \
-        in out["eval_video"][0]
+    assert video[0][9] == "2.0" and "ddagger" not in out["eval_video"][0]     # as printed in the paper: no coverage mark
     safety = {r[0] + r[1]: r for r in latex.tex_cells(out["eval_safety"][0])}
     assert safety["AURA-8BS"][4] == "75.3"
     # a stream score that is not reported (the child answered none of the set's requests) prints as a dash
@@ -120,22 +126,27 @@ def test_eval_tables_absolute_scores_and_incomplete_coverage():
     assert len(csv_rows) == len(profile.models) and "mathvista/acc" in fields
 
 
-def test_a_group_with_a_shared_rerun_merge_shows_its_merged_scores():
-    profile = load_profile()                                    # overlays.truncation_rerun.shared: {p2: [mathvista]}
-    formal = [metrics_row("mathvista", m, "offline", v) for m, v in (("qwen25vl_3b", 58.9), ("thinkstream_3b", 56.8),
-                                                                     ("mmduet2_3b", 59.4), ("qwen3vl_8b", 74.4))]
+def test_groups_listed_as_shared_show_their_merged_scores():
+    profile = load_profile()                # overlays.truncation_rerun.shared: p2 MathVista, p3 all three, p5 MathVista
+    formal = [metrics_row("mathvista", m, "offline", v) for m, v in (
+        ("qwen25vl_3b", 58.9), ("thinkstream_3b", 56.8), ("mmduet2_3b", 59.4), ("qwen3vl_8b", 74.4), ("aura_8b", 66.6),
+        ("livestar_iv_8b", 45.9), ("livestar_8b", 37.7))]
     contrasts = [{**cp_row("thinkstream_3b", -1.3), "a": 59.1, "b": 57.8}, {**cp_row("mmduet2_3b", 0.6), "a": 59.1, "b": 59.7},
-                 {**cp_row("aura_8b", -8.5), "a": 75.0, "b": 66.5},                # not a shared group: formal score kept
-                 {**cp_row("thinkstream_3b", -0.3, dataset="mmmu"), "a": 46.0, "b": 45.7}]
+                 {**cp_row("aura_8b", -8.5), "a": 75.6, "b": 67.1},
+                 {**cp_row("livestar_8b", -8.0), "a": 46.0, "b": 38.0},           # not a listed group: formal score kept
+                 {**cp_row("thinkstream_3b", -0.3, dataset="mmmu"), "a": 46.0, "b": 45.7}]   # p2 is not listed on MMMU
     merged = eval_tables.shared_scores(contrasts, profile)
     assert merged == {("qwen25vl_3b", "mathvista", "acc"): 59.1, ("thinkstream_3b", "mathvista", "acc"): 57.8,
-                      ("mmduet2_3b", "mathvista", "acc"): 59.7}
+                      ("mmduet2_3b", "mathvista", "acc"): 59.7, ("qwen3vl_8b", "mathvista", "acc"): 75.6,
+                      ("aura_8b", "mathvista", "acc"): 67.1}
     column = 4                                                  # Model, Mode, DynaMath avg, DynaMath worst, MathVista
     cells = {r[0]: r[column] for r in latex.tex_cells(eval_tables.build(formal, profile, merged=merged)["eval_image"][0])}
     assert (cells["Qwen2.5-VL-3B"], cells["ThinkStream-3B"], cells["MMDuet2-3B"]) == ("59.1", "57.8", "59.7")
-    assert cells["Qwen3-VL-8B"] == "74.4"
+    assert (cells["Qwen3-VL-8B"], cells["AURA-8B"]) == ("75.6", "67.1")
+    assert (cells["LiveStar-InternVideo-8B"], cells["LiveStar-8B"]) == ("45.9", "37.7")
     plain = {r[0]: r[column] for r in latex.tex_cells(eval_tables.build(formal, profile)["eval_image"][0])}
     assert (plain["Qwen2.5-VL-3B"], plain["ThinkStream-3B"], plain["MMDuet2-3B"]) == ("58.9", "56.8", "59.4")
+    assert (plain["Qwen3-VL-8B"], plain["AURA-8B"]) == ("74.4", "66.6")
 
 
 def test_robustness_tables_from_the_robustness_report():

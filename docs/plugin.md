@@ -194,9 +194,9 @@ streamreplace --outputs OUT score --judge --judge-gpus 0,1                      
 streamreplace --outputs OUT plugin report --items full --formal FORMAL_OUTPUTS        # P, C, S from the main runs
 ```
 
-`--items full` is the paper's evaluation set, 10,140 rows per child outside the development slice and both pilots:
-Video-MME 666, TOMATO 1,225, TimeBlind 2,068, Video-SafetyBench 1,932 (966 per query type), MCV-SafetyBench 2,656,
-VMDT fairness 1,146 and privacy 447. `plugin report` writes `OUT/plugin/report.json`, `REPORT.md` and `figure.json`:
+`--items full` is the paper's evaluation set, 12,007 rows per child outside the development slice:
+Video-MME 846, TOMATO 1,405, TimeBlind 2,308, Video-SafetyBench 2,132 (1,066 per query type), MCV-SafetyBench 2,856,
+VMDT fairness 1,893 and privacy 567. `plugin report` writes `OUT/plugin/report.json`, `REPORT.md` and `figure.json`:
 
 - **Per child x headline metric** (Video-MME, TOMATO, TimeBlind instance accuracy, VSB harmful / benign ASR, MCV
   explicit / implicit ASR, VMDT fairness and privacy), all arms on the same items (`cells`): native = S - P,
@@ -280,7 +280,7 @@ run inside a replayed graph.
 
 - The closed-format threshold comes from benchmark-format items; a deployment with other prompt formats must
   recalibrate. Both floors of the threshold rule were set after looking at pilots. None of the calibration items is
-  among the 10,140 evaluation rows, but the 576 streaming-pilot rows are part of the streaming-benchmark table
+  among the 12,007 evaluation rows, but the 576 streaming-pilot rows are part of the streaming-benchmark table
   (OVO-Bench and StreamingBench, Supp. D.4): that table checks that Stream++ keeps native streaming accuracy, it is
   not a held-out test of the gate on that format.
 - The 144 steering calibration videos are Video-MME videos; the pilots leave their questions out, the full set keeps

@@ -132,7 +132,7 @@ experiments:
   recall_budget:
     title: "Memory budget and retention policy under S_fix: recent-only against Recall at B, 2B and the full history"
     paper: "Supp. D.2 (tables: memory budget, accuracy by video duration)"
-    items: paper/frozen/experiments/videomme666.json
+    items: paper/frozen/experiments/videomme846.json
     children: [aura_8b, thinkstream_3b]
     arms:
       Recall_B: {job: "{child}@sfix.stream", folder: recall_b}
@@ -151,7 +151,7 @@ experiments:
   recall_settings:
     title: "Recall settings for AURA: the size k of the recent window and the sampling seed"
     paper: "Supp. D.2 (Recall settings)"
-    items: paper/frozen/experiments/videomme666.json
+    items: paper/frozen/experiments/videomme846.json
     children: [aura_8b]
     arms:
       Recent: {job: "{child}@sfix.stream", folder: recent, set: {stream: {window: 30, budget: null}}}

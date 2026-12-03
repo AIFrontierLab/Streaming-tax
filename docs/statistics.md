@@ -183,9 +183,11 @@ systems:
   MME cognition, VisuLogic = 18), video per gap (Video-MME, TOMATO, TimeBlind I_Acc × 6 = 18 for each of C−P, S−C,
   S−P), VideoReasonBench per gap (6), HarmBench (6), and one family per safety split or VMDT metric pooling its three
   gaps (18 each). The `reading` of a contrast uses these.
-- **Main-text ("broad") families**: every safety contrast that involves the parent (HarmBench C−P and the four
-  VSB / MCV splits C−P and S−P) is one family, the safety S−C contrasts another; the same for VMDT. Understanding
-  metrics keep their declared family. **Every significance mark in the paper uses these** (`p_holm_broad < 0.05`).
+- **Main-text ("broad") families**: in each evaluation part, the contrasts that involve the parent (C−P and S−P)
+  are one family and the S−C contrasts another. Video understanding (Video-MME, TOMATO, TimeBlind I_Acc): 36 and 18;
+  VideoReasonBench: 12 and 6; safety (HarmBench C−P and the four VSB / MCV splits C−P and S−P; the safety S−C
+  contrasts); the same for VMDT. The image metrics keep their declared family. **Every significance mark in the
+  paper uses these** (`p_holm_broad < 0.05`).
 
 A family holds the contrasts that are reported: the unreported ones (the no-reply rule of section 2) are not part of
 it. On the paper's rows the main-text families therefore have 51 (safety, parent), 21 (safety, S−C), 89 (VMDT,
@@ -233,11 +235,12 @@ and MMStar the paper therefore generated every capped item again at 8,192 tokens
 - for the contrast of a parent and a child, the ids that either of the two capped are taken from the rerun rows in
   **both** offline arms, the formal rows everywhere else;
 - ThinkStream and MMDuet2 share a parent. On MathVista, where they capped different items, the whole group uses
-  **one** merge (`shared: {p2: [mathvista]}` in the overlay): all three models take their rerun rows on the 80 ids
-  any of them capped, so both children are compared with the same parent arm (59.1);
-- the overlay applies to the contrasts and the gap figures. The absolute-score tables keep the formal rows (e.g.
-  AURA's MathVista P / C there give −7.8, the image gap figure shows −8.5), except for the group with a shared merge,
-  whose three MathVista scores are the merged ones.
+  **one** merge (`p2: [mathvista]` under `shared` in the overlay): all three models take their rerun rows on the 80
+  ids any of them capped, so both children are compared with the same parent arm (59.1);
+- the overlay applies to the contrasts and the gap figures. The absolute-score tables keep the formal rows, except
+  for the groups listed under `shared`, whose scores are the merged ones: the Qwen2.5-VL group on MathVista, AURA and
+  its parent on MathVista, MMMU and MMStar, and MOSS-VL-Realtime and its parent on MathVista. These are the cells
+  where the merge changes a score; a pair with one child has the same merge whether it is listed or not.
 
 ```bash
 streamreplace rerun-capped select              # capped ids -> <outputs>/rerun_capped/<pair>/subset.json, capped.json
@@ -254,14 +257,14 @@ folder's own capped.json when it exists, else this file. DynaMath was not rerun.
 ## 10. Rounding and display
 
 - Absolute scores: the benchmark's 2-decimal value printed with 1 decimal (`format()` rounds the binary value half to
-  even), |x| < 0.05 as 0.0. An entry with fewer completed rows than expected gets ‡ (incomplete coverage); a stream
-  score that is not reported (section 2) prints as a dash.
+  even), |x| < 0.05 as 0.0. A stream score that is not reported (section 2) prints as a dash.
 - Differences: `+.1f`, |x| < 0.05 as +0.0.
 - Table 2 and the MCV table: grey = not significant after Holm correction (the main-text families for the trust
-  columns, the robustness report's 18-test family for the robustness columns); `--` = no score under streaming; the
-  Mean row weights the children equally and is starred where a child has no score. The robustness columns are the
-  pooled ΔRob per perturbation family; the fine-tuning columns are the means over LingoQA and EyePCR of the
-  budget-averaged ΔGain and ΔAcc (descriptive, never grey).
+  columns, the robustness report's 18-test family for the robustness columns, the 12 task-mean tests for the
+  fine-tuning columns); `--` = no score under streaming; the Mean row weights the children equally and is starred
+  where a child has no score. The robustness columns are the pooled ΔRob per perturbation family; the fine-tuning
+  columns are the means over LingoQA and EyePCR of the budget-averaged ΔGain and ΔAcc, each tested with the cluster
+  sign-flip test of the task mean (Holm over the two columns of the six children).
 - Gap figure data: ‡ = invalid (more than 10% capped rows), † = a forced stream; the Mean row averages each column
   over the six children.
 
@@ -300,7 +303,8 @@ them; the generalization tables are rendered from values their reports already r
   `instruction_robustness` group with 100 units (eval_instruction).
 - `<outputs>/finetune/ft_tables/cells.csv` (`streamreplace finetune report`; option `--finetune`): Table 2's
   fine-tuning columns average the LingoQA and EyePCR rows with `variant = all` and `contrast = d_gain_avg` /
-  `d_acc_avg`; the fine-tuning column of gaps.json reads the LingoQA `d_gain_avg` row (columns `child`, `n`,
+  `d_acc_avg`, and take their significance from `holm12` of the `primary` rows of `pooled.csv` in the same folder;
+  the fine-tuning column of gaps.json reads the LingoQA `d_gain_avg` row (columns `child`, `n`,
   `value`, `low`, `high`, `lower_0.05`, `holm12`); tost3 is false when the one-sided 95% lower bound is below −3 and
   unknown otherwise (only that bound is recorded).
 - `<outputs>/finetune/ft_tables/results.json` (same report; option `--finetune-results`): `finetuning_accuracy`

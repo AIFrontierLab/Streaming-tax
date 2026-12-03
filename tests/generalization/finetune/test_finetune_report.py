@@ -115,6 +115,13 @@ def test_readout_cells_and_pooled_estimate(scored):
     assert {(r["datasets"], r["contrast"]) for r in pooled} == {(n, k) for n in ("primary", "all")
                                                                 for k in ("d_gain_avg", "d_acc_avg", "d_acc_0")}
     assert float(next(r for r in pooled if r["contrast"] == "d_gain_avg")["value"]) == pytest.approx(37.5)
+    # Holm over the primary-dataset tests of dGain_avg and dAcc_avg (Table 2's fine-tuning columns): two tests here
+    tested = {r["contrast"]: r for r in pooled if r["holm12"]}
+    assert set(tested) == set(report.TASK_MEAN_KEYS) and all(r["datasets"] == "primary" for r in tested.values())
+    p = {k: float(r["p"]) for k, r in tested.items()}
+    assert {k: float(r["holm12"]) for k, r in tested.items()} == pytest.approx(
+        {k: min(1.0, max(2 * min(p.values()), v)) for k, v in p.items()})
+    assert "Holm: over the 2 primary-dataset estimates" in text
 
 
 def test_reading_rule():

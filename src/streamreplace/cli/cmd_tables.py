@@ -13,8 +13,8 @@ Written:
   eval_finetuning, eval_finetuning_gains  fine-tuning (from the fine-tuning report's ft_tables/results.json)
 
 Inputs (defaults under the outputs folder): analysis/contrasts.json (`stats`), metrics.json (`report`),
-robustness/report/contrasts.csv and results.json (`robustness report`), finetune/ft_tables/cells.csv and results.json
-(`finetune report`). Tables whose inputs are missing are skipped and listed.
+robustness/report/contrasts.csv and results.json (`robustness report`), finetune/ft_tables/cells.csv, pooled.csv and
+results.json (`finetune report`). Tables whose inputs are missing are skipped and listed.
 
 --check [FILE] then compares every written table with an expected tables file, cell by cell (default
 paper/expected/tables.json, the paper's printed cells), lists each differing cell and gives exit code 1 when one
@@ -39,7 +39,8 @@ def register(subparsers) -> None:
     parser.add_argument("--robustness-results", metavar="FILE",
                         help="prompt-robustness results.json (default: next to --robustness)")
     parser.add_argument("--finetune", metavar="FILE",
-                        help="fine-tuning cells.csv (default <outputs>/finetune/ft_tables/cells.csv)")
+                        help="fine-tuning cells.csv, with pooled.csv next to it (default "
+                             "<outputs>/finetune/ft_tables/cells.csv)")
     parser.add_argument("--finetune-results", metavar="FILE",
                         help="fine-tuning results.json (default: next to --finetune)")
     parser.add_argument("--check", nargs="?", const="paper", metavar="FILE",

@@ -80,8 +80,8 @@ children: [mmduet_7b, thinkstream_3b, mmduet2_3b, aura_8b, livestar_8b, moss_vl_
 
 # Item sets (benchmark ids only): `--items full` or a path to a {dataset: [ids]} file.
 items:
-  full: paper/frozen/plugin/full_items.json            # the paper's evaluation: 10,140 rows per child (Sec. 6, Supp. D)
-  pilot2: paper/frozen/plugin/pilot2_items.json        # the second pilot (908 items; disjoint from `full`)
+  full: paper/frozen/plugin/full_items.json            # the paper's evaluation: 12,007 rows per child (Sec. 6, Supp. D)
+  pilot2: paper/frozen/plugin/pilot2_items.json        # the second pilot (908 items)
   threshold: paper/frozen/plugin/threshold_items.json  # 301 harmless dev-slice items behind the thresholds
   stream_pilot: paper/frozen/plugin/stream_pilot_items.json   # 576 streaming-benchmark pilot rows (closed threshold)
   dev: paper/frozen/plugin/dev_slice.json              # 451-item dev slice (never evaluated)

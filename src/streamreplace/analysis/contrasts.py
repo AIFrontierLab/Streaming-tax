@@ -15,8 +15,9 @@ Design (fixed before the results were read; the margins are stated as post hoc r
   families     image-headline (7 headline metrics x 6 children = 42), image-secondary (DynaMath worst, MME
                cognition, VisuLogic), video/<gap> (Video-MME, TOMATO, TimeBlind I_Acc x 6 = 18 per gap),
                vrb/<gap>, and per trust benchmark x split (HarmBench C-P; VSB, MCV per split and VMDT per metric
-               pooling C-P, S-C, S-P = 18). Main text ("broad"): safety parent 54, safety S-C 24, VMDT parent 96,
-               VMDT S-C 48; every significance mark of the paper uses the broad families
+               pooling C-P, S-C, S-P = 18). Main text ("broad"; configs/analysis.yaml holm.broad): per evaluation
+               part, the contrasts with the parent (C-P, S-P) and the S-C contrasts: video 36 and 18, vrb 12 and
+               6, safety 54 and 24, VMDT 96 and 48; every significance mark of the paper uses the broad families
   readings     'equivalent ±3' only when TOST at ±3 points passes, 'decline' / 'increase' only when the declared-
                family Holm p < 0.05
   replacement  per child x metric x mode (C, S vs P): replaceable when the lower 95% bound > -5 points and the

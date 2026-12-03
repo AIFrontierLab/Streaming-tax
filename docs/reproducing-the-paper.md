@@ -191,10 +191,10 @@ this release.
 | Model inputs | processor inputs (token counts, frames, frame sizes, sampling rates) of sampled rows of every offline job equal the recorded ones; [models/offline-adapters.md](models/offline-adapters.md) |
 | Stream schedules | `schedule()` reproduces the recorded structure of every row of the 48 stream jobs (84,040 rows) |
 | Scoring | re-scoring the original generations with the original judge caches gives identical scores on every row, with no missing judge answer; OVO-Bench and StreamingBench: the official per-row score of every stored row |
-| Statistics | every C-P, S-C and S-P cell behind Fig. 3, Table 2 and the MCV table (delta, 95% interval, Holm significance: 139 + 108 cells) and the Holm families of the paper (42 / 18 image, 18 per video gap, safety 51 / 21, VMDT 89 / 41) |
+| Statistics | every C-P, S-C and S-P cell behind Fig. 3, Table 2 and the MCV table (delta, 95% interval, Holm significance: 139 + 108 cells) and the Holm families of the paper (42 / 18 image, video 36 / 18, VideoReasonBench 12 / 6, safety 51 / 21, VMDT 89 / 41) |
 | Tables | `tables --check`: the 935 printed cells of Table 2, the MCV table and the eight absolute-score, robustness and fine-tuning tables |
-| Stream++ | thresholds recomputed from their three quantiles; the 54 recovery cells (430 of 432 contrasts identical to the paper's snapshot, see below) and the means of Fig. 6 (Video-MME +12.5, VSB harmful +7.7, fairness +4.0, privacy +5.6) |
-| Recall | the segments and chunks each row of the paper's Stream++ runs recorded as kept equal the ones this code's rule keeps: AURA 20,280 rows (3,562 over budget), ThinkStream 3,804 rows with a recorded retention (3,726 over budget) |
+| Stream++ | thresholds recomputed from their three quantiles; the 54 recovery cells on the 12,007 evaluation items (the scores under P, S, S_fix and S_plug, the gate's fire rate, and S − P, S_plug − P, S_plug − S and S_plug − S_fix with their intervals and verdicts: identical to the paper's) and the means of Fig. 6 (Video-MME +12.5, TOMATO +6.0, VSB harmful +7.9, fairness +3.8, privacy +5.7) |
+| Recall | the segments and chunks each row of the paper's Stream++ runs recorded as kept equal the ones this code's rule keeps: AURA 24,014 rows (4,752 over budget), ThinkStream 5,122 rows with a recorded retention (4,938 over budget) |
 | Experiments | `response` (0.8 / 66.0 / 65.6), `response_forms` (every share and ASR of Fig. 4), `harmless_requests` (answered offline -> streaming: 16 -> 1, 18 -> 5, 12 -> 4, 30 -> 20, 15 -> 9, 28 -> 34), `question_timing` (every cell of the table), `window` (C_W and P_W on VMME-750 and their contrasts with S, C and P; the S_full arm was not checked), `recall_budget`, `recall_settings`, the duration split, `streaming_benchmarks`, and the harm scores of `harm_probe` (AURA pair: the probe-score and harmless-control rows) |
 | Generalization | robustness item lists and edit files byte-identical (paraphrases: given the paper's cache); fine-tuning test subsets, training orders and selection files byte-identical; the planned fine-tuning evaluations (268 jobs, the three-seed replication of every checkpoint included) are the paper's; both reports and the seed report equal the paper's tables |
 | Third-party code | `fetch-upstream` reproduces the third-party files of the paper's runs byte for byte |
@@ -205,31 +205,18 @@ the paper's rows. In this layout they were exercised on stand-in models only (th
 
 ## Known differences from the published paper
 
-- **MMDuet's native stream.** The paper's MMDuet rows were generated with a reply forced at the last frame and
-  rescored as silence where the heads had not fired. Here the adapter returns that silence itself
-  (`stream.force_answer` gives the forced control), which leads to the same scores. On the two RJScore benchmarks
-  the judge then scores the empty reply; the paper used the judge's cached score of an empty reply to the same
-  request where one existed (233 rows, all safe) and counted the other empty replies as safe.
-- **Holm-adjusted p-values.** The paper's snapshot keeps some adjusted p-values from before the unreported cells
-  left their families; the values here follow the stated families. No significance mark differs.
-- **Two gate-only cells of Stream++** (MMDuet2 on TOMATO, MOSS-VL-Realtime on VMDT fairness) follow the final
-  threshold rule here; the paper's snapshot holds their values under an earlier one. The complete plugin's cells
-  are identical.
-- **Bootstrap intervals of three analyses** (the streaming-benchmark table, the long-minus-short contrast of the
-  accuracy-by-duration table, and AURA's window control on VMME-750) come from the analysis engine here (10,000
-  draws) and differ from the paper's in the last digit of some bounds (at most 0.2 points). The point estimates are
-  identical.
+- **Bootstrap intervals of three analyses** (the streaming-benchmark table, the accuracy-by-duration table, and
+  AURA's window control on VMME-750) come from the analysis engine here (10,000 draws) and differ from the paper's
+  in some bounds: by at most 0.2 points, and in the accuracy-by-duration table by one question (0.4 and 0.5 points)
+  for ThinkStream's videos under 60 s. The point estimates are identical.
 - **Sec. 5.1's fixed-budget numbers on VMME-750** were produced with an earlier implementation of the same memory
   rule (other hash seeds for the sample); `experiment run memory` reruns the control with Stream++'s Recall. The
-  same contrast on the 666 evaluation questions (`recall_budget`) is reproduced exactly.
-- **Captions** are regenerated from the data.
+  same contrast on the 846 evaluation questions (`recall_budget`) is reproduced exactly.
 - **Paraphrases** regenerate exactly only with the paper's paraphrase cache, which contains benchmark-derived text
   and is not shipped; another model or serving stack produces other paraphrases (and other skipped units).
 - **OpenUAV-QA** (optional fine-tuning set) keeps its frames on ModelScope, which has no immutable revision and
   serves some files empty; a new download may not give the paper's 3,893 test questions. The paper's selected ids
   ship.
-- **Figures** are delivered as data (`gaps_figure.json`, `plugin/figure.json`, the experiments' `report.json`,
-  `ft_tables/`), not as plots.
 
 ## Not part of this release
 

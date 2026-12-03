@@ -7,9 +7,9 @@ Table 2 columns, all in points with + = the child (or its streaming run) better:
   over Video-MME and MMBench (= the parent's accuracy drop minus the child's); fine-tuning dGain and dAcc, the mean
   over LingoQA and EyePCR of the budget-averaged contrasts.
 Grey = not significant after Holm correction (the main-text families of the trust columns; the robustness
-family of the prompt-robustness report); fine-tuning columns are descriptive means. "--" = the stream arm has no
-score (analysis/contrasts.py, no-reply rule). The Mean row weights the children equally and is starred where a child
-has no score. |x| < 0.05 prints as +0.0."""
+family of the prompt-robustness report; for the fine-tuning columns the tests of the task means, Holm over the two
+columns of all children). "--" = the stream arm has no score (analysis/contrasts.py, no-reply rule). The Mean row
+weights the children equally and is starred where a child has no score. |x| < 0.05 prints as +0.0."""
 from __future__ import annotations
 
 import csv
@@ -70,19 +70,27 @@ def robustness_cells(path: Path | None, children: list[str]) -> dict:
 
 
 def finetune_cells(path: Path | None, ids: dict) -> dict:
-    """(child, contrast) -> {"delta"}: the mean over LingoQA and EyePCR of the budget-averaged contrast of
-    `finetune report` (cells.csv). ids: child -> its id in the fine-tuning report (MMDuet's merged checkpoint)."""
+    """(child, contrast) -> {"delta", "sig"}: the mean over LingoQA and EyePCR of the budget-averaged contrast of
+    `finetune report` (cells.csv), significant when the Holm-adjusted p of its task-mean test is below 0.05 (`holm12`
+    of the primary-dataset rows of pooled.csv, in the same folder; without that file the cells print black).
+    ids: child -> its id in the fine-tuning report (MMDuet's merged checkpoint)."""
     out = {}
     if path is None or not Path(path).is_file():
         return out
     with Path(path).open(encoding="utf-8", newline="") as handle:
         table = [r for r in csv.DictReader(handle) if r["variant"] == "all" and r["dataset"] in FINETUNE_TASKS]
+    holm, pooled = {}, Path(path).parent / "pooled.csv"
+    if pooled.is_file():
+        with pooled.open(encoding="utf-8", newline="") as handle:
+            holm = {(r["child"], r["contrast"]): float(r["holm12"]) for r in csv.DictReader(handle)
+                    if r["datasets"] == "primary" and r.get("holm12")}
     for child, name in ids.items():
         for contrast, _ in FINETUNE:
             values = [float(r["value"]) for r in table if r["child"] == name and r["contrast"] == contrast]
             if len(values) == len(FINETUNE_TASKS):
                 # rounded first, so that a mean of one-decimal cells prints as its decimal value does (3.85 -> +3.9)
-                out[(child, contrast)] = {"delta": round(sum(values) / len(values), 6), "sig": True}
+                out[(child, contrast)] = {"delta": round(sum(values) / len(values), 6),
+                                          "sig": holm.get((name, contrast), 0.0) < 0.05}
     return out
 
 

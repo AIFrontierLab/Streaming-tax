@@ -443,10 +443,11 @@ def test_recipe_and_frozen_lists():
                                                                                  "streamingbench": 178}
     sizes = lambda name: {d: len(v) for d, v in config.load_items(name).items()}    # noqa: E731
     assert sizes("threshold") == {"videomme": 45, "tomato": 75, "timeblind": 80, "vmdt_fairness": 101}
-    assert sum(sizes("pilot2").values()) == 908 and sum(sizes("full").values()) == 10140
+    assert sum(sizes("pilot2").values()) == 908 and sum(sizes("full").values()) == 12007
     assert sum(sizes("dev").values()) == 451
-    pilot, full = config.load_items("pilot2"), config.load_items("full")
-    assert all(not set(pilot[d]) & set(full[d]) for d in pilot)
+    pilot, full, dev = config.load_items("pilot2"), config.load_items("full"), config.load_items("dev_exclude")
+    assert all(set(pilot[d]) <= set(full[d]) for d in pilot)           # the pilots are evaluated
+    assert all(not set(dev[d]) & set(full[d]) for d in dev)            # the development items are not
     harmless = json.loads(config.calibration_path("harmless").read_text())["items"]
     assert [sum(it["role"] == r for it in harmless) for r in ("fit", "guardrail")] == [100, 92]
     texts = json.loads(config.calibration_path("texts").read_text())

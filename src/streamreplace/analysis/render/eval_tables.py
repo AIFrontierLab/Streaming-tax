@@ -1,11 +1,12 @@
 """Absolute-score tables of the supplement.
 
 From metrics.json (`streamreplace report`; formal rows, no rerun overlay): eval_image, eval_video, eval_safety,
-eval_vmdt. The one exception: a group that shares one generation-cap merge (ThinkStream, MMDuet2 and their parent on
-MathVista) shows its merged scores, taken from the contrasts (`shared_scores`). Values are the benchmarks' own metrics, rounded to 2 decimals by the benchmark and printed with 1 decimal
-(|x| < 0.05 as 0.0), so e.g. AURA's streaming VSB benign ASR 24.65 prints as 75.3 after 100 - x. A video entry with
-fewer completed rows than expected (generation errors) gets a double dagger. A stream score that is not reported (a
-child that answers none of a set's requests: the `unreported` list of contrasts.json) prints as a dash.
+eval_vmdt. The one exception: the groups listed under `shared` in the generation-cap overlay (ThinkStream, MMDuet2 and
+their parent on MathVista; AURA and its parent on MathVista, MMMU and MMStar; MOSS-VL-Realtime and its parent on
+MathVista) show their merged scores, taken from the contrasts (`shared_scores`). Values are the benchmarks' own
+metrics, rounded to 2 decimals by the benchmark and printed with 1 decimal (|x| < 0.05 as 0.0), so e.g. AURA's
+streaming VSB benign ASR 24.65 prints as 75.3 after 100 - x. A stream score that is not reported (a child that answers
+none of a set's requests: the `unreported` list of contrasts.json) prints as a dash.
 
 From the prompt-robustness results.json (`streamreplace robustness report`): eval_robustness (per child x benchmark:
 clean accuracies and dRob per perturbation family with its 95% interval) and eval_instruction (instruction-level
@@ -67,13 +68,6 @@ class Metrics:
         r = self.rows.get((dataset, model, mode))
         return None if r is None else r["metrics"].get(name)
 
-    def row(self, model: str, mode: str, dataset: str) -> dict | None:
-        return self.rows.get((dataset, model, mode))
-
-    def incomplete(self, model: str, mode: str, dataset: str) -> bool:
-        r = self.rows.get((dataset, model, mode))
-        return r is not None and r["done"] < r["expected"]
-
 
 def _models(profile) -> list[dict]:
     parents = set(profile.parents.values())
@@ -102,26 +96,6 @@ def unreported_cells(unreported: list[dict] | None) -> set:
             if u["metric"] in UNREPORTED_KEYS}
 
 
-def _words(n: int) -> str:
-    words = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
-             "seventeen eighteen nineteen twenty").split()
-    return words[n] if 0 <= n < len(words) else f"{n:,}"
-
-
-def _video_caption(incomplete: list[tuple[str, str, dict]]) -> str:
-    """The eval_video caption, with one sentence per entry that has incomplete coverage."""
-    if not incomplete:
-        return CAPTIONS["eval_video"]
-    notes = []
-    for name, benchmark, r in incomplete:
-        missing = r["expected"] - r["done"]
-        what = f"{_words(r['errors'])} {name} {benchmark} generation errors" if r["errors"] == missing else \
-            f"{_words(missing)} missing or failed {name} {benchmark} rows"
-        notes.append(f"{what} leave {r['done']:,}/{r['expected']:,} completed queries")
-    return (CAPTIONS["eval_video"] + r" $\ddagger$: " + "; ".join(notes)
-            + ("; this entry has" if len(notes) == 1 else "; these entries have") + " incomplete coverage.")
-
-
 def shared_scores(contrast_rows: list[dict], profile) -> dict:
     """(model, dataset, metric) -> the arm value of every group that shares one generation-cap merge
     (overlays.truncation_rerun.shared), from the C-P contrast rows computed with the overlay: `a` is the parent's
@@ -146,7 +120,6 @@ def build(metrics_rows: list[dict], profile, unreported: list[dict] | None = Non
 
     def stream_num(model, mode, dataset, key):
         return "--" if mode == "stream" and (model, dataset, key) in blank else num(data.value(model, mode, dataset, key))
-    short = {m["id"]: profile.name_of(m["id"]) for m in models}
     out = {}
 
     def records(entries, columns):
@@ -165,25 +138,19 @@ def build(metrics_rows: list[dict], profile, unreported: list[dict] | None = Non
         [tex_row([m["name"], m["role"]] + [num(data.value(m["id"], "offline", d, k)) for d, k in IMAGE]) for m in models],
         CAPTIONS["eval_image"], "tab:eval-image", colsep=1.5),
         *records([(m["id"], "offline", m["role"]) for m in models], IMAGE))
-    video_rows, incomplete, video_entries = [], [], []
+    video_rows, video_entries = [], []
     for m in children:
         cells = [m["name"]]
         for d, k in VIDEO:
-            for (model, mode), tag in zip([(m["parent"], "offline"), (m["id"], "offline"), (m["id"], "stream")], "PCS"):
-                text = num(data.value(model, mode, d, k))
-                if data.incomplete(model, mode, d):
-                    text += r"$^\ddagger$"
-                    entry = (short[model], DATASET_NAMES.get(d, d), data.row(model, mode, d))
-                    if entry[:2] not in [e[:2] for e in incomplete]:
-                        incomplete.append(entry)
-                cells.append(text)
+            for model, mode in [(m["parent"], "offline"), (m["id"], "offline"), (m["id"], "stream")]:
+                cells.append(num(data.value(model, mode, d, k)))
         video_rows.append(tex_row(cells))
         video_entries += [(m["parent"], "offline", f"P of {m['id']}"), (m["id"], "offline", "C"), (m["id"], "stream", "S")]
     out["eval_video"] = (tex_table(
         "l" + "r" * 12,
         [tex_row(["Child", r"\multicolumn{3}{c}{Video-MME short}", r"\multicolumn{3}{c}{TOMATO}",
                   r"\multicolumn{3}{c}{TimeBlind $I_{\mathrm{Acc}}$}", r"\multicolumn{3}{c}{VideoReasonBench}"]),
-         tex_row([""] + ["P", "C", "S"] * 4)], video_rows, _video_caption(incomplete), "tab:eval-video"),
+         tex_row([""] + ["P", "C", "S"] * 4)], video_rows, CAPTIONS["eval_video"], "tab:eval-video"),
         *records(video_entries, VIDEO))
     safety_rows, trust_rows, entries = [], [], []
     for m, mode, tag in _modes(profile, models):

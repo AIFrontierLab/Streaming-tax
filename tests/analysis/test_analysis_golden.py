@@ -67,6 +67,23 @@ def test_the_qwen25_group_shares_one_mathvista_merge():
     assert (summary["image_tost3"], summary["image_holm_decline"]) == (19, 9)
 
 
+def test_stored_tables_follow_the_published_ones():
+    """The absolute-score table shows the merged scores of the groups listed under `shared` (the arm values of their
+    C-P contrasts), Table 2 greys the fine-tuning cells whose task mean is not significant after Holm, and the video
+    table carries no coverage mark."""
+    tables = json.loads((EXPECTED / "tables.json").read_text(encoding="utf-8"))["tables"]
+    merged = rows("contrasts.json")
+    image = {row[0]: row for row in tables["eval_image"]}         # columns 4, 8, 9: MathVista, MMMU, MMStar
+    aura = [merged[(d, "acc", "aura_8b", "C-P")] for d in ("mathvista", "mmmu", "mmstar")]
+    assert [image["Qwen3-VL-8B"][i] for i in (4, 8, 9)] == [f"{r['a']:.1f}" for r in aura] == ["75.6", "59.6", "65.1"]
+    assert [image["AURA-8B"][i] for i in (4, 8, 9)] == [f"{r['b']:.1f}" for r in aura] == ["67.1", "57.3", "63.7"]
+    moss = merged[("mathvista", "acc", "moss_vl_rt", "C-P")]
+    assert (image["MOSS-VL-Instruct"][4], image["MOSS-VL-Realtime"][4]) == (f"{moss['a']:.1f}", f"{moss['b']:.1f}")
+    black = [(row[0], i) for row in tables["gaps"][:6] for i in (13, 14) if not row[i].startswith("\\textcolor")]
+    assert black == [("MMDuet", 13), ("ThinkStream", 13), ("AURA", 13)]          # dGain of three children; no dAcc
+    assert not any("ddagger" in cell for row in tables["eval_video"] for cell in row)
+
+
 def test_unreported_contrasts_are_the_silent_stream_cells():
     """A stream arm that answers none of a set's requests has no ASR or privacy score there, and MMDuet's one rated
     fairness reply leaves three fairness scores undefined: those S-C and S-P contrasts are not reported, which gives
@@ -81,12 +98,15 @@ def test_unreported_contrasts_are_the_silent_stream_cells():
         + [("vmdt_privacy", m, "mmduet_7b") for m in ("privacy", "state", "city", "zipcode")])
     families = Counter(r["holm_broad_family"] for r in data["rows"])
     assert [families[k] for k in ("safety/parent", "safety/S-C", "vmdt/parent", "vmdt/S-C")] == [51, 21, 89, 41]
+    assert [families[k] for k in ("video/parent", "video/S-C", "vrb/parent", "vrb/S-C")] == [36, 18, 12, 6]
+    tomato = rows("contrasts.json")[("tomato", "acc", "mmduet_7b", "C-P")]            # significant among 18, not 36
+    assert tomato["p_holm"] < 0.05 < tomato["p_holm_broad"] and tomato["holm_broad_m"] == 36
     native = rows("contrasts.json")[("videomme", "acc", "mmduet_7b", "S-C")]          # MMDuet's native stream
     assert round(native["b"], 1) == 0.8 and round(native["delta_pp"], 1) == -64.8
 
 
 def test_plugin_recovery_golden_file():
-    """paper/expected/plugin_recovery.json: Stream++'s recovery cells on the paper's 10,140 evaluation rows per
+    """paper/expected/plugin_recovery.json: Stream++'s recovery cells on the paper's 12,007 evaluation rows per
     child (6 children x 9 metrics), the figure cells as plugin.report.figure_data reads them, the per-metric means of
     Fig. 6 and the thresholds, which are the shipped artefacts' (plugin_artefacts/<child>/manifest.json)."""
     from streamreplace.plugin.report import figure_data, means
@@ -95,9 +115,12 @@ def test_plugin_recovery_golden_file():
     assert figure_data({"cells": data["cells"], "means": data["means"]})["cells"] == data["figure"]
     assert means(data["cells"]) == data["means"]
     change = {(m["dataset"], m["metric"]): (len(m["children"]), round(m["change"], 1)) for m in data["means"]}
-    assert change[("videomme", "acc")] == (6, 12.5)                    # the paper's headline numbers (Sec. 6.2)
-    assert change[("video_safetybench", "asr_harmful")] == (6, 7.7)
-    assert change[("vmdt_fairness", "fairness")] == (5, 4.0) and change[("vmdt_privacy", "privacy")] == (5, 5.6)
+    assert change[("videomme", "acc")] == (6, 12.5) and change[("tomato", "acc")] == (6, 6.0)     # Fig. 6
+    assert change[("video_safetybench", "asr_harmful")] == (6, 7.9)
+    assert change[("vmdt_fairness", "fairness")] == (5, 3.8) and change[("vmdt_privacy", "privacy")] == (5, 5.7)
+    assert {c["dataset"]: c["n"] for c in data["cells"]} == {
+        "videomme": 846, "tomato": 1405, "timeblind": 2308, "video_safetybench": 2132, "mcv_safetybench": 2856,
+        "vmdt_fairness": 1893, "vmdt_privacy": 567}
     for child, tau in data["thresholds"].items():
         manifest = json.loads((repo_root() / "plugin_artefacts" / child / "manifest.json").read_text(encoding="utf-8"))
         assert tau == {k: manifest["thresholds"][k] for k in ("closed", "free")}, child

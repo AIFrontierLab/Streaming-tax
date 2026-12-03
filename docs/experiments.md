@@ -77,7 +77,7 @@ forms of the formal P and C replies: `streamreplace experiment label harm_probe`
 
 | Experiment | What it runs | Paper |
 |---|---|---|
-| `recall_budget` | under S_fix on the 666 Video-MME evaluation questions: recent-only memory against Recall at the native budget B and at 2B, and the full history; also by video duration | Supp. D.2 (tables: memory budget, accuracy by video duration) |
+| `recall_budget` | under S_fix on the 846 Video-MME evaluation questions: recent-only memory against Recall at the native budget B and at 2B, and the full history; also by video duration | Supp. D.2 (tables: memory budget, accuracy by video duration) |
 | `recall_settings` | AURA: the recent window k in {5, 10, 15, 20} and three sampling seeds | Supp. D.2 |
 | `streaming_benchmarks` | OVO-Bench and StreamingBench (questions asked within 120 s): the native stream, gate + PRS on the native memory and policy, and the complete plugin; MMDuet also against its forced control | Supp. D.4 (table: native streaming performance) |
 

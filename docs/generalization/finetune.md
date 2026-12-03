@@ -108,7 +108,10 @@ includes 0 is read as a zero-shot difference rather than a difference in what fi
 chosen after the results were seen (it follows from the identity above). Also reported: the equal-weight
 cross-dataset estimate (each dataset bootstrapped with its own seed) and LingoQA without its fixed-format question
 (20% of the evaluation questions ask for the current action and its justification in a fixed answer format, which the
-training data never contains; a sensitivity view). Table 2's fine-tuning column is cells.csv's LingoQA ΔGain_avg (`analysis/render/gaps_json.py`).
+training data never contains; a sensitivity view). Table 2's two fine-tuning columns are the cross-dataset estimates
+of ΔGain_avg and ΔAcc_avg on LingoQA and EyePCR; a cell is grey when its Holm-adjusted p is 0.05 or more (`holm12` in
+pooled.csv: Holm over the 12 tests, six children and two columns). The fine-tuning cell of gaps.json is cells.csv's
+LingoQA ΔGain_avg (`analysis/render/gaps_json.py`).
 
 **Controls** (each in its own folder under the experiment root, scored there):
 

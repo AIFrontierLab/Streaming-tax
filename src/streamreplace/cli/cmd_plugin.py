@@ -19,7 +19,7 @@ but ThinkStream) the turn also ends there; ThinkStream's turn runs to its end an
 `plugin report` reads shadow arms only: it refuses an arm whose gate is not shadow, and rows a live or record gate
 made.
 
-Paper reproduction (Fig. 6 and Supp. D; the 10,140 evaluation rows per child):
+Paper reproduction (Fig. 6 and Supp. D; the 12,007 evaluation rows per child):
   streamreplace --outputs OUT plugin run --arms sfix,sfix_prs --items full --gpus 0
   streamreplace --outputs OUT plugin assemble --items full
   streamreplace --outputs OUT score --judge

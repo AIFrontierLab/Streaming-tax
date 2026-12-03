@@ -25,10 +25,12 @@ fine-tuning numbers of the main text come from these files.
 accuracy. Per child x dataset: dAcc(0), dAcc_avg (mean over the fine-tuned budgets), dAcc at the top budget and
 dGain_avg = dAcc_avg - dAcc(0) (the primary endpoint; the identity is exact per question), each with the 95% interval,
 the sign-flip p, the one-sided 95% lower bound and the Bonferroni-12 simultaneous lower bound; Holm over the 12 primary
-cells and over all 18. The worst simultaneous lower bound of dAcc_avg is the paper's parity bound (-3.5 points), and
-cells.csv's LingoQA dGain_avg is the fine-tuning column of Table 2. Also: the pre-registered cross-dataset estimate
-(equal weight per dataset, each dataset bootstrapped with its own seed) and LingoQA without its fixed-format
-question (the one 20% of the evaluation questions share and the training data never contains; a sensitivity view).
+cells and over all 18. The worst simultaneous lower bound of dAcc_avg is the paper's parity bound (-3.5 points). Also:
+the pre-registered cross-dataset estimate (equal weight per dataset, each dataset bootstrapped with its own seed) and
+LingoQA without its fixed-format question (the one 20% of the evaluation questions share and the training data never
+contains; a sensitivity view). The cross-dataset estimates of dGain_avg and dAcc_avg on the primary datasets are the
+two fine-tuning columns of Table 2; pooled.csv's `holm12` is Holm over these tests of all children (12 in the paper),
+and Table 2 prints a cell grey when it is 0.05 or more.
 A dGain cell whose dAcc_avg interval includes 0 is read as a zero-shot difference, not a difference in what
 fine-tuning reaches (this reading was chosen after the results; it follows from the identity)."""
 from __future__ import annotations
@@ -49,6 +51,7 @@ from . import Experiment, label, model_id
 FIXED_QUESTION_SHA256 = "fe7ec483d64ac148827d161a043050c6a5cd5e4fa367ee886747fd75fdbe72ec"
 ALPHAS = (0.05, 0.05 / 12)          # one-sided 95% and Bonferroni-12 simultaneous lower bounds
 READOUT_KEYS = ("d_acc_0", "d_acc_avg", "d_acc_5k", "d_gain_avg")
+TASK_MEAN_KEYS = ("d_gain_avg", "d_acc_avg")      # the cross-dataset estimates tested for Table 2's fine-tuning columns
 
 
 # ---------- scored rows ----------
@@ -505,7 +508,9 @@ def analyse(exp: Experiment, results: dict | None = None) -> dict:
 
 
 def pooled(exp: Experiment, values: dict) -> dict:
-    """Per child: equal-weight mean over datasets of dGain_avg, dAcc_avg and dAcc_0 (primary datasets and all)."""
+    """Per child: equal-weight mean over datasets of dGain_avg, dAcc_avg and dAcc_0 (primary datasets and all).
+    `holm12`: Holm over the primary-dataset tests of dGain_avg and dAcc_avg of all children (Table 2's fine-tuning
+    columns: 6 children x 2 contrasts in the paper)."""
     import numpy as np
     from ...analysis.stats_index import means
     primary_sets, datasets = readout_datasets(exp)
@@ -527,6 +532,8 @@ def pooled(exp: Experiment, values: dict) -> dict:
                 out[(name, child, key)] = {"value": point, "low": float(np.percentile(boot, 2.5)),
                                            "high": float(np.percentile(boot, 97.5)),
                                            "p": signflip_p(list(map(float, weighted)), clusters)}
+    for k, p in holm({k: v["p"] for k, v in out.items() if k[0] == "primary" and k[2] in TASK_MEAN_KEYS}).items():
+        out[k]["holm12"] = p
     return out
 
 
@@ -600,11 +607,15 @@ def write_readout(exp: Experiment, result: dict | None = None) -> Path:
         for name in ("primary", "all"):
             for key in ("d_gain_avg", "d_acc_avg"):
                 t = pool.get((name, child, key))
-                cellsrow.append(f"{_ci(t['value'], t['low'], t['high'])} p={t['p']:.2g}" if t else "–")
+                cellsrow.append(f"{_ci(t['value'], t['low'], t['high'])} p={t['p']:.2g}"
+                                + (f", Holm {t['holm12']:.2g}" if "holm12" in t else "") if t else "–")
         rows.append([child, *cellsrow])
+    tested = sum("holm12" in t for t in pool.values())
     lines += ["## Pre-registered cross-dataset estimate (equal weight per dataset)", "",
               *_table(["child", "ΔGain_avg primary datasets", "ΔAcc_avg primary datasets", "ΔGain_avg all datasets",
                        "ΔAcc_avg all datasets"], rows), "",
+              f"Holm: over the {tested} primary-dataset estimates (ΔGain_avg and ΔAcc_avg of every child), the "
+              "significance marks of Table 2's fine-tuning columns.", "",
               "Per-budget accuracies of every model: FT_RESULTS.md.", ""]
     flat = []
     for (d, v, child), e in cells.items():
