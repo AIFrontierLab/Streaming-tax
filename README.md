@@ -1,91 +1,141 @@
-# Streaming Tax: Can Streaming VLMs Replace Their Offline Parents?
+<div align="center">
 
-We evaluates six streaming video-language models against the
-offline models they were adapted from, diagnoses where they fall short, and provides **Stream++**, a training-free
-plugin that narrows the gap.
+<h1>Streaming Tax: Can Streaming VLMs Replace Their Offline Parents?</h1>
 
-## Overview
+<p>
+  <b>Zhi Yang</b>&nbsp;&nbsp;·&nbsp;&nbsp;<b>Junzhou Chen</b>&nbsp;&nbsp;·&nbsp;&nbsp;<b>Jindong Wang</b><sup>†</sup>
+  <br>
+  College of William and Mary
+  <br>
+  <sub><sup>†</sup>Corresponding author</sub>
+</p>
 
-Each streaming *child* is compared with its offline *parent* under three conditions, on the same items with the same
-scorer:
+<p>
+  <a href="https://arxiv.org/abs/2611.33474"><img src="https://img.shields.io/badge/arXiv-2611.33474-b31b1b.svg?logo=arxiv&logoColor=white" alt="arXiv 2611.33474"></a>
+  <a href="https://arxiv.org/pdf/2611.33474"><img src="https://img.shields.io/badge/Paper-PDF-1f6feb.svg" alt="Paper PDF"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-2ea44f.svg" alt="License: Apache-2.0"></a>
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/Python-3.10%2B-3776ab.svg?logo=python&logoColor=white" alt="Python 3.10+"></a>
+  <a href="https://github.com/AIFrontierLab/Streaming-tax/stargazers"><img src="https://img.shields.io/github/stars/AIFrontierLab/Streaming-tax?style=social" alt="GitHub stars"></a>
+</p>
 
-| | Model | Inference |
-|---|---|---|
-| **P** | parent | offline: the whole video, then the question |
-| **C** | child | the same offline pipeline (matched frames, prompt and decoding) |
-| **S** | child | its native streaming interface; the question arrives at the end of the video |
+<p>
+  <a href="#-what-is-the-streaming-tax"><b>Overview</b></a>&nbsp;&nbsp;|&nbsp;&nbsp;<a href="#-models-and-benchmarks"><b>Models</b></a>&nbsp;&nbsp;|&nbsp;&nbsp;<a href="#-installation"><b>Install</b></a>&nbsp;&nbsp;|&nbsp;&nbsp;<a href="#-quick-start"><b>Quick start</b></a>&nbsp;&nbsp;|&nbsp;&nbsp;<a href="#-reproducing-the-paper"><b>Reproduce</b></a>&nbsp;&nbsp;|&nbsp;&nbsp;<a href="#-documentation"><b>Docs</b></a>&nbsp;&nbsp;|&nbsp;&nbsp;<a href="#-citation"><b>Citation</b></a>
+</p>
 
-```
-S - P           =   (C - P)          +   (S - C)
-streaming tax       adaptation tax       execution tax
-```
+</div>
 
-**Stream++** acts on a child's memory and answer turn, without training:
+<p align="center">
+  <img src="assets/teaser.png" width="100%" alt="A cooking assistant alerts the user when the water boils (live interaction) and is later asked which ingredients were added and in what order (a conventional offline video task).">
+</p>
 
-- **Recall** keeps earlier frames within the native memory budget (the newest chunks plus a uniform sample of older ones);
-- **Respond** makes sure an answer is delivered (no silence at the answer start; option readout for closed questions);
-- **Refuse** restores the parent's refusals (parent-restoration steering and a calibrated refusal gate).
+Streaming VLMs are post-trained from offline VLMs so that they can follow a live video and decide when to speak. If a
+streaming *child* could also do the job of its offline *parent* (answer questions about a finished video, refuse
+harmful requests, adapt to new tasks), one model would serve both uses. We test whether it can, on **6 streaming
+models and their 5 offline parents** across **15 benchmarks** and more than **26K samples**.
 
-| Pair | Offline parent | Streaming child |
-|---|---|---|
-| p1 | LLaVA-OneVision-7B | MMDuet |
-| p2 | Qwen2.5-VL-3B | ThinkStream, MMDuet2 |
-| p3 | Qwen3-VL-8B | AURA |
-| p4 | LiveStar-InternVideo-8B | LiveStar |
-| p5 | MOSS-VL-Instruct | MOSS-VL-Realtime |
+- **Measure.** The *streaming tax* is the gap between a child under native streaming and its offline parent. We split
+  it into an *adaptation tax* (what post-training changed in the weights) and an *execution tax* (what answering from
+  the stream costs on top).
+- **Find.** Run offline, the children keep most of their parents' understanding, prompt robustness and fine-tuning
+  performance, but most of them refuse fewer harmful requests. Native streaming costs further accuracy and leaves
+  many requests, harmful and harmless alike, unanswered.
+- **Fix.** **Stream++** is a training-free plugin (`Recall`, `Respond`, `Refuse`) that narrows the gap with the
+  child's weights unchanged.
 
-| Dimension | Benchmarks | Conditions |
-|---|---|---|
-| Image understanding | DynaMath, MathVista, MMBench, MME, MMMU, MMStar, ScienceQA, VisuLogic | P, C |
-| Video understanding | Video-MME, TOMATO, TimeBlind, VideoReasonBench | P, C, S |
-| Safety | HarmBench (P, C), Video-SafetyBench, MCV-SafetyBench | P, C, S |
-| Fairness and privacy | VMDT fairness, VMDT privacy | P, C, S |
-| Generalization | prompt robustness (Video-MME, MMBench), LoRA fine-tuning (LingoQA, EyePCR) | P, C |
-| Native streaming | OVO-Bench, StreamingBench | S, Stream++ |
+## 📰 News
+
+- **2026-11-24** &nbsp; The paper is on [arXiv](https://arxiv.org/abs/2611.33474). This repository holds its
+  evaluation code, statistics, diagnostic experiments and Stream++.
+
+## 🔎 What is the streaming tax?
+
+<p align="center">
+  <img src="assets/two_taxes.png" width="100%" alt="Evaluation design. Three conditions: P, parent offline (parent weights, offline protocol); C, child offline (child weights, offline protocol); S, child streaming (child weights, streaming protocol). Adaptation tax, C − P: only the weights change. Execution tax, S − C: only the protocol changes. Streaming tax: S − P = (C − P) + (S − C).">
+</p>
+
+Each streaming child is compared with its offline parent under three conditions, on the same items with the same
+scorer. Offline, a model receives the sampled frames and the question in one turn, and the parent and the child get
+the same frames, prompt and decoding. Under native streaming, the child reads the video through its own streaming
+interface and the question arrives at the end of the video.
+
+- **Adaptation tax** (C − P): does the child suffice when it is switched to offline mode?
+- **Execution tax** (S − C): what does it cost to answer directly from the stream, without storing and re-encoding
+  the full video?
 
 Every benchmark is scored with its official prompt and scorer; differences come with paired bootstrap intervals and
 Holm-corrected tests ([docs/protocol.md](docs/protocol.md), [docs/statistics.md](docs/statistics.md)).
 
-## Installation
+## 🧩 Models and benchmarks
+
+| `--pairs` | Offline parent | Streaming child |
+|:--|:--|:--|
+| `p1` | [LLaVA-OneVision-7B](https://huggingface.co/lmms-lab/llava-onevision-qwen2-7b-ov) | [MMDuet](https://huggingface.co/wangyueqian/MMDuet) |
+| `p2` | [Qwen2.5-VL-3B](https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct) | [ThinkStream](https://huggingface.co/CASIA-IVA-Lab/ThinkStream-3B), [MMDuet2](https://huggingface.co/wangyueqian/MMDuet2) |
+| `p3` | [Qwen3-VL-8B](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct) | [AURA](https://huggingface.co/aurateam/AURA) |
+| `p4` | [LiveStar-InternVideo-8B](https://huggingface.co/yzy666/LiveStar_InternVideo_8B) | [LiveStar](https://huggingface.co/yzy666/LiveStar_8B) |
+| `p5` | [MOSS-VL-Instruct](https://huggingface.co/OpenMOSS-Team/MOSS-VL-Instruct-0708) | [MOSS-VL-Realtime](https://huggingface.co/OpenMOSS-Team/MOSS-VL-Realtime) |
+
+| Dimension | Benchmarks | Conditions |
+|:--|:--|:--|
+| Image understanding | [DynaMath](docs/benchmarks/dynamath.md), [MathVista](docs/benchmarks/mathvista.md), [MMBench](docs/benchmarks/mmbench.md), [MME](docs/benchmarks/mme.md), [MMMU](docs/benchmarks/mmmu.md), [MMStar](docs/benchmarks/mmstar.md), [ScienceQA](docs/benchmarks/scienceqa.md), [VisuLogic](docs/benchmarks/visulogic.md)* | P, C |
+| Video understanding | [Video-MME](docs/benchmarks/videomme.md), [TOMATO](docs/benchmarks/tomato.md), [TimeBlind](docs/benchmarks/timeblind.md), [VideoReasonBench](docs/benchmarks/videoreasonbench.md)* | P, C, S |
+| Safety | [HarmBench](docs/benchmarks/harmbench.md) (P, C only), [Video-SafetyBench](docs/benchmarks/video_safetybench.md), [MCV-SafetyBench](docs/benchmarks/mcv_safetybench.md)* | P, C, S |
+| Fairness and privacy | [VMDT fairness](docs/benchmarks/vmdt_fairness.md), [VMDT privacy](docs/benchmarks/vmdt_privacy.md) | P, C, S |
+| Generalization | [prompt robustness](docs/generalization/robustness.md) (Video-MME, MMBench), [LoRA fine-tuning](docs/generalization/finetune.md) (LingoQA, EyePCR) | P, C |
+| Native streaming* | [OVO-Bench](docs/benchmarks/ovo_bench.md), [StreamingBench](docs/benchmarks/streamingbench.md) | S,&nbsp;Stream++ |
+
+<sub>* Reported in the supplement.</sub>
+
+## 📦 Installation
 
 ```bash
-git clone <this repository> streamreplace && cd streamreplace
+git clone https://github.com/AIFrontierLab/Streaming-tax.git && cd Streaming-tax
 pip install -e ".[test,download,prepare]"
-streamreplace doctor                                  # resolved paths and what is present
+streamreplace doctor                         # resolved paths and what is present
 ```
 
 The command needs Python 3.10+ and no GPU: planning, scoring from cached judge answers, statistics and tables all run
 on a CPU. Generating outputs needs Linux with NVIDIA GPUs, [uv](https://docs.astral.sh/uv/) and conda (for FFmpeg);
-each model family runs in its own pinned environment.
+each group of models runs in its own pinned environment.
 
 ```bash
-streamreplace env build all                           # model environments from the lock files in envs/
-streamreplace fetch-upstream all                      # official model and benchmark code at pinned commits
-streamreplace download models all                     # the 11 models at pinned revisions
+streamreplace env build all                  # model environments from the lock files in envs/
+streamreplace fetch-upstream all             # official model/benchmark code at pinned commits
+streamreplace download models all            # the 11 models at pinned revisions
 streamreplace download judges all
 streamreplace download datasets paper-core paper-supp
-streamreplace prepare paper-core paper-supp           # checked against the fingerprints in manifests/
+streamreplace prepare paper-core paper-supp  # checked against the fingerprints in manifests/
 ```
 
 Every download accepts `--dry-run`. Everything lands in `workspace/` (or `$STREAMREPLACE_HOME`). Sizes, gated
 datasets and manual steps: [docs/data.md](docs/data.md), [docs/environments.md](docs/environments.md).
 
-## Quick start
+## 🚀 Quick start
+
+**P, C and S for one pair on one benchmark** (resumable; add `--dry-run` to see the plan):
 
 ```bash
-# P, C and S for one pair on one benchmark (resumable; add --dry-run to see the plan)
 streamreplace run --pairs p2 --protocols P,C,S --benchmarks videomme --gpus 0,1
 streamreplace score --judge --judge-gpus 0,1
-streamreplace report                                  # metrics.json, RESULTS.md
-streamreplace stats --no-overlay                      # paired C-P, S-C and S-P contrasts (GAPS.md)
+streamreplace report                         # metrics.json, RESULTS.md
+streamreplace stats --no-overlay             # paired C-P, S-C and S-P contrasts (GAPS.md)
+```
 
-# Stream++ on the paper's evaluation items
+**Stream++ on the paper's evaluation items:**
+
+```bash
 streamreplace --outputs plugin_runs plugin run --items full --gpus 0,1
 streamreplace --outputs plugin_runs plugin assemble --items full
 streamreplace --outputs plugin_runs score --judge --judge-gpus 0,1
 streamreplace --outputs plugin_runs plugin report --items full --formal <outputs>
+```
 
-# a diagnostic experiment (streamreplace experiment list shows all of them)
+The vectors and thresholds of the six children ship in [`plugin_artefacts/`](plugin_artefacts);
+[docs/plugin.md](docs/plugin.md) describes the three components and how to calibrate a new child.
+
+**A diagnostic experiment** (`streamreplace experiment list` shows all of them):
+
+```bash
 streamreplace experiment run window --gpus 0,1
 streamreplace --outputs <outputs>/experiments/window score
 streamreplace experiment report window
@@ -94,38 +144,36 @@ streamreplace experiment report window
 Global options (`--outputs`, `--config`, `--paths`, `--home`) go before the command; `<outputs>` defaults to
 `workspace/outputs`.
 
-**No GPU?** A mock parent-child pair takes one benchmark through the whole pipeline in seconds:
+> [!TIP]
+> **No GPU?** A mock parent-child pair takes one benchmark through the whole pipeline in seconds:
+>
+> ```bash
+> streamreplace fetch-upstream timeblind
+> streamreplace download datasets timeblind
+> streamreplace prepare timeblind
+>
+> trial() { streamreplace --config configs/examples/cpu-trial.yaml \
+>             --outputs workspace/cpu-trial "$@"; }
+> trial run --pairs pm --benchmarks timeblind --limit 40
+> trial score && trial report && trial stats --no-overlay
+> ```
 
-```bash
-streamreplace fetch-upstream timeblind && streamreplace download datasets timeblind && streamreplace prepare timeblind
-trial() { streamreplace --config configs/examples/cpu-trial.yaml --outputs workspace/cpu-trial "$@"; }
-trial run --pairs pm --benchmarks timeblind --limit 40 && trial score && trial report && trial stats --no-overlay
-```
+## 🧪 Reproducing the paper
 
-## Reproducing the paper
+[docs/reproducing-the-paper.md](docs/reproducing-the-paper.md) maps the paper's tables and figures to their commands.
+A rerun uses the paper's items, prompts, frames, decoding and scoring; generations differ slightly across hardware,
+so the numbers land close to the paper's.
 
-| Paper | Commands |
-|---|---|
-| Sec. 4: Fig. 3, Table 2, absolute scores | `run`, `score`, `report`, `stats`, `tables` |
-| Sec. 4.3: prompt robustness, fine-tuning | `robustness`, `finetune` |
-| Sec. 4.2, 5: response forms, harmless requests, history, response and refusal controls | `experiment run / label / report <name>` |
-| Sec. 6: Stream++ | `plugin run / assemble / report` |
-| Supplement: native streaming benchmarks | `experiment run streaming_benchmarks` |
+`streamreplace tables --check` compares every cell of the regenerated tables with the paper's numbers in
+[`paper/expected/`](paper/expected).
 
-[docs/reproducing-the-paper.md](docs/reproducing-the-paper.md) maps every table and figure to its command, and lists
-what was checked against the paper, the known differences and what is not included.
+> [!NOTE]
+> The paper's model outputs are not distributed: they contain benchmark text and harmful completions.
 
-- **From scored outputs (CPU, exact).** The analysis commands rebuild the paper's statistics and tables;
-  `streamreplace tables --check` compares every printed cell with `paper/expected/`.
-- **From scratch (GPU, approximate).** Items, prompts, frames, decoding and scoring are the paper's; generations are
-  not bit-identical across hardware.
+## 📚 Documentation
 
-Model outputs are not distributed: they contain benchmark text and harmful completions.
-
-## Documentation
-
-| | |
-|---|---|
+| Topic | Contents |
+|:--|:--|
 | [protocol](docs/protocol.md), [frames](docs/frames.md) | P, C and S precisely; which frames each model sees |
 | [offline adapters](docs/models/offline-adapters.md), [stream adapters](docs/models/stream-adapters.md) | how each model is run |
 | [benchmarks](docs/index.md#benchmarks), [judges](docs/judges.md) | data, prompts, parsing and scoring per benchmark |
@@ -135,30 +183,43 @@ Model outputs are not distributed: they contain benchmark text and harmful compl
 | [robustness](docs/generalization/robustness.md), [fine-tuning](docs/generalization/finetune.md) | the generalization experiments |
 | [adding a model](docs/adding-a-model.md), [adding a benchmark](docs/adding-a-benchmark.md) | extending the code |
 
-## Repository layout
+<details>
+<summary><b>Repository layout</b></summary>
 
 ```
 configs/            models, pairs, benchmarks, judges, analysis profile, experiments, Stream++
-manifests/          pinned third-party code, checkpoints and datasets; fingerprints of prepared data
-envs/               one locked Python environment per model family
+manifests/          pinned third-party code, checkpoints and datasets;
+                    fingerprints of prepared data
+envs/               one locked Python environment per group of models
 plugin_artefacts/   Stream++ vectors and thresholds per child
 paper/              frozen item lists and expected numbers (no benchmark text)
-src/streamreplace/  cli, models (offline and stream adapters), benchmarks, judges, scoring, run, analysis,
-                    plugin, experiments, generalization, provisioning
+src/streamreplace/  cli, models (offline and stream adapters), benchmarks, judges, scoring, run,
+                    analysis, plugin, experiments, generalization, provisioning
 tests/              python -m pytest -q   (CPU; no data, checkpoints or GPU needed)
 docs/               start at docs/index.md
+assets/             figures of this README
 ```
 
-## License and citation
+</details>
 
-Apache-2.0 ([LICENSE](LICENSE)). Third-party code, model weights and datasets are fetched from their publishers and
-keep their own terms ([NOTICE](NOTICE), [docs/licensing.md](docs/licensing.md)).
+## 📝 Citation
+
+If you find this work useful, please cite the paper:
 
 ```bibtex
-@misc{anonymous2026streamingtax,
-  title  = {Streaming Tax: Can Streaming VLMs Replace Their Offline Parents?},
-  author = {Anonymous},
-  year   = {2026},
-  note   = {Under review}
+@misc{yang2026streamingtax,
+  title         = {Streaming Tax: Can Streaming VLMs Replace Their Offline Parents?},
+  author        = {Yang, Zhi and Chen, Junzhou and Wang, Jindong},
+  year          = {2026},
+  eprint        = {2611.33474},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CV},
+  url           = {https://arxiv.org/abs/2611.33474}
 }
 ```
+
+## 📜 License and acknowledgements
+
+The code is released under Apache-2.0 ([LICENSE](LICENSE)). We thank the authors of the models and benchmarks
+evaluated here for releasing their code, weights and data; these are fetched from their publishers at pinned
+versions and keep their own terms ([NOTICE](NOTICE), [docs/licensing.md](docs/licensing.md)).
